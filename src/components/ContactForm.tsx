@@ -8,10 +8,43 @@ import { FadeIn } from "@/components/motion";
 
 export function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setError("");
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          email: formData.get("email"),
+          phone: formData.get("phone"),
+          service: formData.get("service"),
+          message: formData.get("message"),
+        }),
+      });
+
+      const data = (await response.json()) as { error?: string };
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to send message.");
+      }
+
+      setSubmitted(true);
+      form.reset();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send message.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -29,7 +62,7 @@ export function ContactForm() {
               animate={{ opacity: 1, y: 0 }}
               className="mt-8 rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm"
             >
-              Thank you! We&apos;ll get back to you shortly. Wire this form to your email or CRM when ready.
+              Thank you! Your message has been sent to {site.email}. We&apos;ll get back to you shortly.
             </motion.p>
           ) : (
             <div className="mt-8 grid gap-5 sm:grid-cols-2">
@@ -68,13 +101,19 @@ export function ContactForm() {
                   className="w-full resize-none rounded-xl border border-black/10 bg-black/5 px-4 py-3 text-sm text-foreground outline-none focus:border-accent"
                 />
               </div>
+              {error && (
+                <p className="sm:col-span-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                  {error}
+                </p>
+              )}
               <div className="sm:col-span-2">
                 <button
                   type="submit"
+                  disabled={submitting}
                   data-cursor="pointer"
-                  className="btn-shine group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-secondary active:scale-[0.97]"
+                  className="btn-shine group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-secondary active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  Send
+                  {submitting ? "Sending..." : "Send"}
                   <Send size={16} />
                 </button>
               </div>
